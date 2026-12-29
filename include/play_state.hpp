@@ -24,7 +24,9 @@ private:
   void draw_dot(SDL_Renderer *r, int i, int j);
   void draw_poss(SDL_Renderer *r);
   posf grid_to_pixel(int i, int j);
-  void handle_click(float x, float y);
+  void handle_mouse_down(float x, float y);
+  void handle_mouse_up(float x, float y);
+  bool pixel_to_grid(float x, float y, pos_xy* out) const;
 
   float time = 0.0f;
 
@@ -35,6 +37,8 @@ private:
 
   int is_selected_ = 0;
   pos_xy selected_;
+  bool mouse_down_ = false;
+  bool deselect_on_release_ = false;
 
   Chess chess;
 };

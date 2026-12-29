@@ -17,8 +17,13 @@ class Chess {
 private:
   void check_pawn(int i, int j);
   void check_rock(int i, int j);
+  void check_king(int i, int j);
+  void check_knight(int i, int j);
+  void check_bishop(int i, int j);
+  void check_queen(int i, int j);
   bool is_white(int i, int j);
   void en_passant_store(pos_xy selected, pos_xy poss);
+  std::vector<pos_xy> list_direction(int i, int j, int dir);
 
   pos_xy en_passant_loc;
   bool is_en_passant = false;

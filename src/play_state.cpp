@@ -51,7 +51,13 @@ SDL_AppResult play_state::handle_event(const SDL_Event &e) {
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			if (e.button.button == SDL_BUTTON_LEFT) {
-				handle_click(e.button.x, e.button.y);
+				handle_mouse_down(e.button.x, e.button.y);
+			}
+			break;
+
+		case SDL_EVENT_MOUSE_BUTTON_UP:
+			if (e.button.button == SDL_BUTTON_LEFT) {
+				handle_mouse_up(e.button.x, e.button.y);
 			}
 			break;
 
@@ -62,32 +68,88 @@ SDL_AppResult play_state::handle_event(const SDL_Event &e) {
 		return SDL_APP_CONTINUE;
 }
 
-void play_state::handle_click(float x, float y) {
+bool play_state::pixel_to_grid(float x, float y, pos_xy* out) const {
 	if (x < board_x_ || y < board_y_ ||
 	    x >= board_x_ + board_size_ ||
 	    y >= board_y_ + board_size_) {
+		return false;
+	}
+
+	// Convenzione attuale: x = riga (i), y = colonna (j)
+	out->x = static_cast<int>((y - board_y_) / cell_);
+	out->y = static_cast<int>((x - board_x_) / cell_);
+	return true;
+}
+
+void play_state::handle_mouse_down(float x, float y) {
+	pos_xy cell;
+	if (!pixel_to_grid(x, y, &cell)) {
 		is_selected_ = 0;
+		mouse_down_ = false;
+		deselect_on_release_ = false;
 		return;
 	}
 
-    pos_xy poss;
-	poss.y = static_cast<int>((x - board_x_) / cell_);
-	poss.x = static_cast<int>((y - board_y_) / cell_);
+	mouse_down_ = true;
+	deselect_on_release_ = false;
 
-	if (is_selected_ && selected_.x == poss.x && selected_.y == poss.y) {
+	if (!is_selected_) {
+		selected_ = cell;
+		is_selected_ = 1;
+		return;
+	}
+
+	if (selected_.x == cell.x && selected_.y == cell.y) {
+		// Premuto sul pezzo già selezionato: se rilasciato qui senza
+		// trascinare, lo deseleziona (toggle).
+		deselect_on_release_ = true;
+		return;
+	}
+
+	if (!chess.move(selected_, cell)) {
+		// Non è una mossa valida: seleziona la nuova casella.
+		selected_ = cell;
+		is_selected_ = 1;
+	}
+	// Altrimenti è una destinazione valida: mantiene selected_ come
+	// sorgente e sposta il pezzo al rilascio (click o trascinamento).
+}
+
+void play_state::handle_mouse_up(float x, float y) {
+	if (!mouse_down_) {
+		return;
+	}
+	mouse_down_ = false;
+
+	pos_xy target;
+	const bool inside = pixel_to_grid(x, y, &target);
+
+	if (!is_selected_) {
+		deselect_on_release_ = false;
+		return;
+	}
+
+	if (!inside) {
+		// Rilascio fuori dalla scacchiera: annulla la selezione.
 		is_selected_ = 0;
+		deselect_on_release_ = false;
 		return;
-    }
-    if (is_selected_ && chess.move(selected_, poss)) {
-		chess.make_move(selected_, poss);
-		chess.check_move();
-		is_selected_=0;
-		return;
-    }
+	}
 
-	selected_.x = poss.x;
-	selected_.y = poss.y;
-	is_selected_ = 1;
+	if ((target.x != selected_.x || target.y != selected_.y) &&
+	    chess.move(selected_, target)) {
+		chess.make_move(selected_, target);
+		chess.check_move();
+		is_selected_ = 0;
+		deselect_on_release_ = false;
+		return;
+	}
+
+	if (deselect_on_release_ &&
+	    target.x == selected_.x && target.y == selected_.y) {
+		is_selected_ = 0;
+	}
+	deselect_on_release_ = false;
 }
 
 void play_state::update(float dt) {
