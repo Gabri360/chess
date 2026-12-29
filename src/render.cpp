@@ -5,9 +5,12 @@
 #include <SDL3_ttf/SDL_ttf.h>
 #include <SDL3_image/SDL_image.h>
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <unordered_map>
+#include <vector>
 
 // Definito da CMake: percorso assoluto della cartella assets/.
 #ifndef CHESS_ASSETS_DIR
@@ -322,6 +325,37 @@ bool draw_sprite_region(SDL_Renderer* renderer,
 		return false;
 	}
 	return true;
+}
+
+void draw_circle(SDL_Renderer* renderer,
+                 float cx, float cy, float radius,
+                 SDL_Color color) {
+	if (!renderer || radius <= 0.0f) {
+		return;
+	}
+
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+	SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+
+	const int y0 = static_cast<int>(std::floor(cy - radius));
+	const int y1 = static_cast<int>(std::ceil(cy + radius));
+
+	std::vector<SDL_FRect> rects;
+	rects.reserve(static_cast<size_t>(std::max(0, y1 - y0 + 1)));
+
+	for (int y = y0; y <= y1; ++y) {
+		const float dy = (static_cast<float>(y) + 0.5f) - cy;
+		const float rem = radius * radius - dy * dy;
+		if (rem <= 0.0f) {
+			continue;
+		}
+		const float dx = std::sqrt(rem);
+		rects.push_back(SDL_FRect{cx - dx, static_cast<float>(y), dx * 2.0f, 1.0f});
+	}
+
+	if (!rects.empty()) {
+		SDL_RenderFillRects(renderer, rects.data(), static_cast<int>(rects.size()));
+	}
 }
 
 } // namespace render

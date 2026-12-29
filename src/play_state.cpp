@@ -1,10 +1,12 @@
 #include "play_state.hpp"
+#include "chess_game.hpp"
 #include "game.hpp"
 #include "menu_state.hpp"
 #include "render.hpp"
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_pixels.h>
 #include <SDL3/SDL_render.h>
 #include <algorithm>
 #include <cmath>
@@ -31,7 +33,10 @@ const char* piece_sprite_name(int value) {
 bool is_light_square(int row, int col) {
 	return ((row + col) % 2) == 0;
 }
+} // namespace
 
+void play_state::enter() {
+	chess.check_move();
 }
 
 SDL_AppResult play_state::handle_event(const SDL_Event &e) {
@@ -43,16 +48,46 @@ SDL_AppResult play_state::handle_event(const SDL_Event &e) {
 			if (!e.key.repeat && e.key.key == SDLK_Q) {
 				return SDL_APP_SUCCESS;
             }
-            if (!e.key.repeat && e.key.key == SDLK_RETURN) {
-				chess.check_move();
-			}
             break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			if (e.button.button == SDL_BUTTON_LEFT) {
+				handle_click(e.button.x, e.button.y);
+			}
+			break;
 
 		default:
 			break;
 		}
 
 		return SDL_APP_CONTINUE;
+}
+
+void play_state::handle_click(float x, float y) {
+	if (x < board_x_ || y < board_y_ ||
+	    x >= board_x_ + board_size_ ||
+	    y >= board_y_ + board_size_) {
+		is_selected_ = 0;
+		return;
+	}
+
+    pos_xy poss;
+	poss.y = static_cast<int>((x - board_x_) / cell_);
+	poss.x = static_cast<int>((y - board_y_) / cell_);
+
+	if (is_selected_ && selected_.x == poss.x && selected_.y == poss.y) {
+		is_selected_ = 0;
+		return;
+    }
+    if (is_selected_ && chess.move(selected_, poss)) {
+		chess.make_move(selected_, poss);
+		chess.check_move();
+		is_selected_=0;
+		return;
+    }
+
+	selected_.x = poss.x;
+	selected_.y = poss.y;
+	is_selected_ = 1;
 }
 
 void play_state::update(float dt) {
@@ -164,7 +199,23 @@ void play_state::draw_pieces(SDL_Renderer *r) {
 	}
 }
 
+
+void play_state::draw_dot(SDL_Renderer *r, int i, int j) {
+	posf center = grid_to_pixel(i, j);
+	SDL_Color color_dot = {150, 150, 150, 130};
+	render::draw_circle(r,center.x,center.y, cell_/3.0f, color_dot);
+}
+
 void play_state::draw_poss(SDL_Renderer *r) {
+  if (is_selected_) {
+      for (auto a : (chess.turn ? chess.black_list : chess.white_list)) {
+      if (a.x == selected_.x && a.y == selected_.y) {
+        for (auto b : a.list) {
+			draw_dot(r,b.x,b.y);
+        }
+      }
+    }
+  }
 
 }
 

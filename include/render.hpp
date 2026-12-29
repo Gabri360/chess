@@ -81,4 +81,11 @@ bool draw_sprite_region(SDL_Renderer* renderer,
                         float x, float y,
                         float w = 0.0f, float h = 0.0f);
 
+// Disegna un cerchio pieno di centro (cx, cy) e raggio `radius`.
+// `color` supporta RGBA: con alpha < 255 il cerchio viene sfumato
+// sulla scena sottostante (richiede SDL_BLENDMODE_BLEND, impostato qui).
+void draw_circle(SDL_Renderer* renderer,
+                 float cx, float cy, float radius,
+                 SDL_Color color = {255, 255, 255, 255});
+
 }

@@ -14,8 +14,18 @@ struct pos {
 };
 
 class Chess {
+private:
+  void check_pawn(int i, int j);
+  void check_rock(int i, int j);
+  bool is_white(int i, int j);
+  void en_passant_store(pos_xy selected, pos_xy poss);
+
+  pos_xy en_passant_loc;
+  bool is_en_passant = false;
 public:
   void check_move();
+  void make_move(pos_xy selected, pos_xy poss);
+  bool move(pos_xy selected, pos_xy poss);
 
   int state[8][8] = {
       {-6, -5, -4, -3, -2, -4, -5, -6},
@@ -27,5 +37,8 @@ public:
       {1, 1, 1, 1, 1, 1, 1, 1},
       {6, 5, 4, 3, 2, 4, 5, 6}};
 
-  std::vector<pos> total_list;
+  std::vector<pos> white_list;
+  std::vector<pos> black_list;
+
+  int turn = 0;
 };
