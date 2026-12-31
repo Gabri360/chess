@@ -36,7 +36,8 @@ bool is_light_square(int row, int col) {
 } // namespace
 
 void play_state::enter() {
-	chess.check_move();
+	chess.check_move(true);
+	chess.erase_not_legal();
 }
 
 SDL_AppResult play_state::handle_event(const SDL_Event &e) {
@@ -90,6 +91,18 @@ void play_state::handle_mouse_down(float x, float y) {
 		return;
 	}
 
+	// Click-click: seconda pressione su una destinazione valida -> mossa
+	// immediata, senza aspettare il rilascio.
+	if (is_selected_ &&
+	    (cell.x != selected_.x || cell.y != selected_.y) &&
+	    chess.move(selected_, cell)) {
+		chess.make_move(selected_, cell);
+		is_selected_ = 0;
+		mouse_down_ = false;
+		deselect_on_release_ = false;
+		return;
+	}
+
 	mouse_down_ = true;
 	deselect_on_release_ = false;
 
@@ -106,13 +119,9 @@ void play_state::handle_mouse_down(float x, float y) {
 		return;
 	}
 
-	if (!chess.move(selected_, cell)) {
-		// Non è una mossa valida: seleziona la nuova casella.
-		selected_ = cell;
-		is_selected_ = 1;
-	}
-	// Altrimenti è una destinazione valida: mantiene selected_ come
-	// sorgente e sposta il pezzo al rilascio (click o trascinamento).
+	// Casella non valida come destinazione: seleziona la nuova casella.
+	selected_ = cell;
+	is_selected_ = 1;
 }
 
 void play_state::handle_mouse_up(float x, float y) {
@@ -139,7 +148,6 @@ void play_state::handle_mouse_up(float x, float y) {
 	if ((target.x != selected_.x || target.y != selected_.y) &&
 	    chess.move(selected_, target)) {
 		chess.make_move(selected_, target);
-		chess.check_move();
 		is_selected_ = 0;
 		deselect_on_release_ = false;
 		return;
@@ -270,9 +278,9 @@ void play_state::draw_dot(SDL_Renderer *r, int i, int j) {
 
 void play_state::draw_poss(SDL_Renderer *r) {
   if (is_selected_) {
-      for (auto a : (chess.turn ? chess.black_list : chess.white_list)) {
+      for (auto& a : (chess.turn ? chess.black_list : chess.white_list)) {
       if (a.x == selected_.x && a.y == selected_.y) {
-        for (auto b : a.list) {
+        for (auto& b : a.list) {
 			draw_dot(r,b.x,b.y);
         }
       }
